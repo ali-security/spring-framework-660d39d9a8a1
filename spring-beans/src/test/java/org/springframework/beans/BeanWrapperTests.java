@@ -49,6 +49,8 @@ import org.springframework.beans.propertyeditors.CustomNumberEditor;
 import org.springframework.beans.propertyeditors.StringArrayPropertyEditor;
 import org.springframework.beans.propertyeditors.StringTrimmerEditor;
 import org.springframework.beans.support.DerivedFromProtectedBaseBean;
+import org.springframework.core.OverridingClassLoader;
+import org.springframework.core.io.DefaultResourceLoader;
 import org.springframework.tests.Assume;
 import org.springframework.tests.TestGroup;
 import org.springframework.tests.sample.beans.BooleanTestBean;
@@ -73,6 +75,44 @@ import org.springframework.util.StringUtils;
  * @author Dave Syer
  */
 public final class BeanWrapperTests {
+
+	@Test
+	public void testPropertyDescriptors() {
+		TestBean target = new TestBean();
+		target.setSpouse(new TestBean());
+		BeanWrapper accessor = new BeanWrapperImpl(target);
+		accessor.setPropertyValue("name", "a");
+		accessor.setPropertyValue("spouse.name", "b");
+
+		assertEquals("a", target.getName());
+		assertEquals("b", target.getSpouse().getName());
+		assertEquals("a", accessor.getPropertyValue("name"));
+		assertEquals("b", accessor.getPropertyValue("spouse.name"));
+		assertEquals(String.class, accessor.getPropertyDescriptor("name").getPropertyType());
+		assertEquals(String.class, accessor.getPropertyDescriptor("spouse.name").getPropertyType());
+
+		assertFalse(accessor.isReadableProperty("class.package"));
+		assertFalse(accessor.isReadableProperty("class.module"));
+		assertFalse(accessor.isReadableProperty("class.classLoader"));
+		assertFalse(accessor.isReadableProperty("class.protectionDomain"));
+		assertTrue(accessor.isReadableProperty("class.name"));
+		assertTrue(accessor.isReadableProperty("class.simpleName"));
+		assertEquals(TestBean.class.getName(), accessor.getPropertyValue("class.name"));
+		assertEquals(TestBean.class.getSimpleName(), accessor.getPropertyValue("class.simpleName"));
+		assertEquals(String.class, accessor.getPropertyDescriptor("class.name").getPropertyType());
+		assertEquals(String.class, accessor.getPropertyDescriptor("class.simpleName").getPropertyType());
+
+		accessor = new BeanWrapperImpl(new DefaultResourceLoader());
+
+		assertFalse(accessor.isReadableProperty("class.package"));
+		assertFalse(accessor.isReadableProperty("class.module"));
+		assertFalse(accessor.isReadableProperty("class.classLoader"));
+		assertTrue(accessor.isReadableProperty("classLoader"));
+		assertTrue(accessor.isWritableProperty("classLoader"));
+		OverridingClassLoader ocl = new OverridingClassLoader(getClass().getClassLoader());
+		accessor.setPropertyValue("classLoader", ocl);
+		assertSame(ocl, accessor.getPropertyValue("classLoader"));
+	}
 
 	@Test
 	public void testNullNestedTypeDescriptor() {
